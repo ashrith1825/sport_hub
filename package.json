@@ -1,0 +1,10 @@
+{
+  "name": "sportsphere-blueprint",
+  "private": true,
+  "version": "0.1.0",
+  "type": "commonjs",
+  "scripts": {
+    "extract": "node ./scripts/extract-sportsphere.js",
+    "postextract": "echo Files extracted. Next: cd backend && npm install && npm run dev"
+  }
+}

@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SportSphere – Single-file blueprint (API + Angular)</title>
+    <!-- Tailwind CSS (CDN) for quick styling in this blueprint) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet for maps (used by the Event Detail view) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+      /* Small helper styles for this blueprint view */
+      .code-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    </style>
+  </head>
+  <body class="min-h-screen bg-gray-50 text-gray-900">
+    <header class="bg-white border-b">
+      <div class="max-w-6xl mx-auto px-4 py-5 flex items-center justify-between">
+        <h1 class="text-2xl font-bold">SportSphere</h1>
+        <nav class="text-sm text-gray-600">
+          <a href="#about" class="hover:text-black mr-4">About</a>
+          <a href="#backend" class="hover:text-black mr-4">Backend API</a>
+          <a href="#frontend" class="hover:text-black">Angular Frontend</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-8">
+      <section id="about" class="mb-10">
+        <h2 class="text-xl font-semibold mb-3">About this single-file blueprint</h2>
+        <p class="mb-3">This file contains a conceptual, single-file representation of a full-stack MEAN-style app named <strong>SportSphere</strong> (find and review local sporting events). It embeds both a Node.js/Express REST API and an Angular frontend as <em>virtual files</em> inside script tags with a custom MIME type. Use the provided extractor script to materialize the files into a runnable project.</p>
+        <ul class="list-disc pl-6 text-sm text-gray-700">
+          <li>Backend: Express + Mongoose, MongoDB (default local: mongodb://127.0.0.1:27017/sportsphere).</li>
+          <li>Frontend: Angular-style source code (TypeScript) with Tailwind CSS and Leaflet integration.</li>
+          <li>CRUD for Events and nested Reviews, with average rating recalculation.</li>
+        </ul>
+        <div class="mt-4 p-4 bg-amber-50 border border-amber-200 rounded text-sm">
+          Note: Angular (2+) normally requires a build step (Angular CLI/Vite). The Angular code here is included as source files to be extracted into a standard Angular workspace. The backend is fully runnable after extraction and installing dependencies.
+        </div>
+      </section>
+
+      <section class="mb-10">
+        <h3 class="text-lg font-semibold mb-2">How to extract files and run</h3>
+        <ol class="list-decimal pl-6 text-sm text-gray-800 space-y-1">
+          <li>Run the extractor to write the embedded virtual files to disk.</li>
+          <li>Install backend dependencies and start the API.</li>
+          <li>(Optional) Seed the database with sample events.</li>
+          <li>(Optional) Scaffold Angular workspace and copy the provided frontend files into it, then serve.</li>
+        </ol>
+        <div class="mt-3 p-4 bg-slate-50 border rounded text-sm code-block">
+          PowerShell commands (from the project root where this index.html lives):
+          <pre>
+            node .\scripts\extract-sportsphere.js
+            cd backend; npm install; npm run dev
+            # In another terminal (optional): npm run seed
+          </pre>
+        </div>
+      </section>
+
+      <section id="backend" class="mb-12">
+        <h2 class="text-xl font-semibold mb-3">Backend API (Express + Mongoose)</h2>
+        <p class="text-sm text-gray-700 mb-4">These scripts will be extracted under <code>backend/</code>. Update <code>backend/.env</code> if you prefer MongoDB Atlas, or keep the local MongoDB default.</p>
+      </section>
+
+      <section id="frontend" class="mb-12">
+        <h2 class="text-xl font-semibold mb-3">Angular Frontend (source)</h2>
+        <p class="text-sm text-gray-700 mb-4">These files will be extracted under <code>frontend/angular/</code>. Create an Angular workspace (e.g., <code>ng new sportsphere-ui</code>) and copy the files into the appropriate locations, or adapt them to your setup. Tailwind and Leaflet setup notes are included in the README content below.</p>
+      </section>
+
+      <section class="mb-12">
+        <h2 class="text-xl font-semibold mb-3">Embedded virtual files</h2>
+        <p class="text-sm text-gray-600 mb-4">The extractor looks for <code>&lt;script type="text/x-virtual-file" data-filename="..."&gt;</code> tags.</p>
+      </section>
+    </main>
+
+    <!-- ============================= -->
+    <!-- Virtual files: Backend (Node) -->
+    <!-- ============================= -->
+
+    <script type="text/x-virtual-file" data-filename="backend/package.json">{
+  "name": "sportsphere-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "body-parser": "^1.20.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "helmet": "^7.1.0",
+    "mongoose": "^8.8.1",
+    "morgan": "^1.10.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/.env">MONGO_URI=mongodb://127.0.0.1:27017/sportsphere
+PORT=3000
+NODE_ENV=development
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/app.js">// Load environment and DB first
+require('dotenv').config();
+require('./app_api/models/db');
+
+const express = require('express');
+const path = require('path');
+const morgan = require('morgan');
+const helmet = require('helmet');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+
+const apiRoutes = require('./app_api/routes');
+
+const app = express();
+
+// Middleware
+app.use(helmet());
+app.use(cors()); // open CORS for demo; lock down in production
+app.use(morgan('dev'));
+app.use(express.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
+// Routes
+app.use('/api', apiRoutes);
+
+// Health endpoint
+app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+
+// 404 handler for API
+app.use((req, res) => {
+  res.status(404).json({ message: 'Not Found' });
+});
+
+// Error handler
+app.use((err, _req, res, _next) => {
+  console.error('Server error:', err);
+  res.status(err.status || 500).json({ message: err.message || 'Internal Server Error' });
+});
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+  console.log(`✅ SportSphere API running at http://localhost:${port}`);
+});
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/app_api/models/db.js">const mongoose = require('mongoose');
+require('dotenv').config();
+
+const dbURI = process.env.MONGO_URI;
+if (!dbURI) {
+  console.error('❌ No MongoDB connection string provided in .env (MONGO_URI)');
+  process.exit(1);
+}
+
+mongoose.connect(dbURI, {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+});
+
+mongoose.connection.on('connected', () => {
+  console.log(`✅ Mongoose connected to ${dbURI}`);
+});
+
+mongoose.connection.on('error', (err) => {
+  console.error('❌ Mongoose connection error:', err);
+});
+
+mongoose.connection.on('disconnected', () => {
+  console.warn('⚠️  Mongoose disconnected');
+});
+
+const gracefulShutdown = (msg, cb) => {
+  mongoose.connection.close(() => {
+    console.log(`🔌 Mongoose disconnected through ${msg}`);
+    cb();
+  });
+};
+
+process.once('SIGUSR2', () => gracefulShutdown('nodemon restart', () => process.kill(process.pid, 'SIGUSR2')));
+process.on('SIGINT', () => gracefulShutdown('app termination', () => process.exit(0)));
+process.on('SIGTERM', () => gracefulShutdown('Heroku app shutdown', () => process.exit(0)));
+
+// Load models
+require('./event');
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/app_api/models/event.js">const mongoose = require('mongoose');
+
+// Review subdocument
+const reviewSchema = new mongoose.Schema({
+  author: { type: String, required: [true, 'Author is required'], trim: true },
+  rating: { type: Number, required: true, min: 0, max: 5 },
+  reviewText: { type: String, required: [true, 'Review text is required'], trim: true },
+  createdOn: { type: Date, default: Date.now }
+});
+
+// Opening times subdocument
+const openingTimeSchema = new mongoose.Schema({
+  days: { type: String, required: true },
+  opening: { type: String },
+  closing: { type: String },
+  closed: { type: Boolean, default: false }
+}, { _id: false });
+
+// Event schema
+const eventSchema = new mongoose.Schema({
+  eventName: { type: String, required: true, trim: true },
+  eventAddress: { type: String, required: true, trim: true },
+  hosters: { type: [String], default: [] },
+  facilities: { type: [String], default: [] },
+  rating: { type: Number, default: 0, min: 0, max: 5 },
+  coords: {
+    type: {
+      type: String,
+      enum: ['Point'],
+      default: 'Point'
+    },
+    coordinates: {
+      type: [Number], // [lng, lat]
+      required: true,
+      validate: {
+        validator: (val) => Array.isArray(val) && val.length === 2,
+        message: 'Coordinates must be [lng, lat]'
+      }
+    }
+  },
+  openingTimes: { type: [openingTimeSchema], default: [] },
+  reviews: { type: [reviewSchema], default: [] }
+}, { timestamps: true });
+
+eventSchema.index({ coords: '2dsphere' });
+
+module.exports = mongoose.model('Event', eventSchema);
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/app_api/controllers/events.js">const mongoose = require('mongoose');
+const Event = require('../models/event');
+
+// Helpers
+const buildGeoJSON = (lat, lng) => {
+  const la = parseFloat(lat);
+  const lo = parseFloat(lng);
+  if (isNaN(la) || isNaN(lo)) return null;
+  return { type: 'Point', coordinates: [lo, la] };
+};
+
+const sendError = (res, status, message, error = null) => {
+  if (error) console.error(message, error);
+  return res.status(status).json({ message, error: error ? String(error) : undefined });
+};
+
+const updateAverageRating = (event) => {
+  if (!event) return;
+  const reviews = event.reviews || [];
+  if (reviews.length > 0) {
+    event.rating = reviews.reduce((sum, r) => sum + (r.rating || 0), 0) / reviews.length;
+  } else {
+    event.rating = 0;
+  }
+};
+
+// Event CRUD
+exports.list = async (_req, res) => {
+  try {
+    const docs = await Event.find({}).sort({ createdAt: -1 });
+    return res.status(200).json(docs);
+  } catch (err) {
+    return sendError(res, 500, 'Error fetching events', err);
+  }
+};
+
+exports.create = async (req, res) => {
+  try {
+    const coords = buildGeoJSON(req.body.lat, req.body.lng);
+    if (!coords) return sendError(res, 400, 'Invalid coordinates');
+
+    const doc = await Event.create({
+      eventName: req.body.eventName,
+      eventAddress: req.body.eventAddress,
+      hosters: req.body.hosters ? String(req.body.hosters).split(',').map(s => s.trim()).filter(Boolean) : [],
+      facilities: req.body.facilities ? String(req.body.facilities).split(',').map(s => s.trim()).filter(Boolean) : [],
+      rating: Number.isFinite(+req.body.rating) ? +req.body.rating : 0,
+      coords,
+      openingTimes: Array.isArray(req.body.openingTimes) ? req.body.openingTimes : []
+    });
+
+    return res.status(201).json(doc);
+  } catch (err) {
+    return sendError(res, 400, 'Error creating event', err);
+  }
+};
+
+exports.readOne = async (req, res) => {
+  try {
+    const { eventid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+    const doc = await Event.findById(eventid);
+    if (!doc) return sendError(res, 404, 'Event not found');
+    return res.status(200).json(doc);
+  } catch (err) {
+    return sendError(res, 500, 'Error fetching event', err);
+  }
+};
+
+exports.updateOne = async (req, res) => {
+  try {
+    const { eventid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+
+    const coords = buildGeoJSON(req.body.lat, req.body.lng);
+    if (!coords) return sendError(res, 400, 'Invalid coordinates');
+
+    const updated = await Event.findByIdAndUpdate(
+      eventid,
+      {
+        eventName: req.body.eventName,
+        eventAddress: req.body.eventAddress,
+        hosters: req.body.hosters ? String(req.body.hosters).split(',').map(s => s.trim()).filter(Boolean) : [],
+        facilities: req.body.facilities ? String(req.body.facilities).split(',').map(s => s.trim()).filter(Boolean) : [],
+        rating: Number.isFinite(+req.body.rating) ? +req.body.rating : 0,
+        coords,
+        openingTimes: Array.isArray(req.body.openingTimes) ? req.body.openingTimes : []
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!updated) return sendError(res, 404, 'Event not found');
+    return res.status(200).json(updated);
+  } catch (err) {
+    return sendError(res, 400, 'Error updating event', err);
+  }
+};
+
+exports.deleteOne = async (req, res) => {
+  try {
+    const { eventid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+    const deleted = await Event.findByIdAndDelete(eventid);
+    if (!deleted) return sendError(res, 404, 'Event not found');
+    return res.status(204).json({ message: 'Event deleted' });
+  } catch (err) {
+    return sendError(res, 500, 'Error deleting event', err);
+  }
+};
+
+// Review CRUD
+exports.reviewsCreate = async (req, res) => {
+  try {
+    const { eventid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+    const event = await Event.findById(eventid);
+    if (!event) return sendError(res, 404, 'Event not found');
+
+    const review = {
+      author: req.body.author,
+      rating: parseInt(req.body.rating, 10),
+      reviewText: req.body.reviewText
+    };
+    event.reviews.push(review);
+    updateAverageRating(event);
+    await event.save();
+    return res.status(201).json(event.reviews[event.reviews.length - 1]);
+  } catch (err) {
+    return sendError(res, 400, 'Error creating review', err);
+  }
+};
+
+exports.reviewsReadOne = async (req, res) => {
+  try {
+    const { eventid, reviewid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+    const event = await Event.findById(eventid);
+    if (!event) return sendError(res, 404, 'Event not found');
+    const review = event.reviews.id(reviewid);
+    if (!review) return sendError(res, 404, 'Review not found');
+    return res.status(200).json(review);
+  } catch (err) {
+    return sendError(res, 500, 'Error fetching review', err);
+  }
+};
+
+exports.reviewsUpdateOne = async (req, res) => {
+  try {
+    const { eventid, reviewid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+    const event = await Event.findById(eventid);
+    if (!event) return sendError(res, 404, 'Event not found');
+    const review = event.reviews.id(reviewid);
+    if (!review) return sendError(res, 404, 'Review not found');
+    review.author = req.body.author ?? review.author;
+    review.rating = (req.body.rating !== undefined) ? parseInt(req.body.rating, 10) : review.rating;
+    review.reviewText = req.body.reviewText ?? review.reviewText;
+    updateAverageRating(event);
+    await event.save();
+    return res.status(200).json(review);
+  } catch (err) {
+    return sendError(res, 400, 'Error updating review', err);
+  }
+};
+
+exports.reviewsDeleteOne = async (req, res) => {
+  try {
+    const { eventid, reviewid } = req.params;
+    if (!mongoose.isValidObjectId(eventid)) return sendError(res, 400, 'Invalid event ID');
+    const event = await Event.findById(eventid);
+    if (!event) return sendError(res, 404, 'Event not found');
+    const review = event.reviews.id(reviewid);
+    if (!review) return sendError(res, 404, 'Review not found');
+    review.deleteOne();
+    updateAverageRating(event);
+    await event.save();
+    return res.status(204).json({ message: 'Review deleted' });
+  } catch (err) {
+    return sendError(res, 500, 'Error deleting review', err);
+  }
+};
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/app_api/routes/index.js">const express = require('express');
+const router = express.Router();
+const ctrl = require('../controllers/events');
+
+// Event CRUD
+router.get('/events', ctrl.list);
+router.post('/events', ctrl.create);
+router.get('/events/:eventid', ctrl.readOne);
+router.put('/events/:eventid', ctrl.updateOne);
+router.delete('/events/:eventid', ctrl.deleteOne);
+
+// Reviews nested under events
+router.post('/events/:eventid/reviews', ctrl.reviewsCreate);
+router.get('/events/:eventid/reviews/:reviewid', ctrl.reviewsReadOne);
+router.put('/events/:eventid/reviews/:reviewid', ctrl.reviewsUpdateOne);
+router.delete('/events/:eventid/reviews/:reviewid', ctrl.reviewsDeleteOne);
+
+module.exports = router;
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="backend/seed.js">require('dotenv').config();
+const mongoose = require('mongoose');
+require('./app_api/models/event');
+const Event = mongoose.model('Event');
+
+const buildGeoJSON = (lat, lng) => ({ type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] });
+
+(async () => {
+  try {
+    const dbURI = process.env.MONGO_URI;
+    if (!dbURI) throw new Error('❌ No MONGO_URI in .env');
+    await mongoose.connect(dbURI, { useNewUrlParser: true, useUnifiedTopology: true });
+    console.log('✅ Connected to MongoDB');
+
+    await Event.deleteMany({});
+    console.log('🗑 Cleared old events');
+
+    await Event.create([
+      {
+        eventName: 'City 5K Fun Run',
+        eventAddress: 'Central Park, Main City',
+        hosters: ['City Sports Org'],
+        facilities: ['Parking', 'First Aid', 'Refreshments'],
+        rating: 4,
+        coords: buildGeoJSON(40.7812, -73.9665),
+        openingTimes: [
+          { days: 'Saturday', opening: '07:00', closing: '12:00', closed: false },
+          { days: 'Sunday', closed: true }
+        ],
+        reviews: [
+          { author: 'Jordan', rating: 5, reviewText: 'Great community event!' },
+          { author: 'Taylor', rating: 3, reviewText: 'Fun but crowded.' }
+        ]
+      },
+      {
+        eventName: 'Weekend Basketball League',
+        eventAddress: 'Downtown Sports Complex',
+        hosters: ['Downtown Athletics'],
+        facilities: ['Indoor Courts', 'Locker Rooms'],
+        rating: 5,
+        coords: buildGeoJSON(34.0522, -118.2437),
+        openingTimes: [
+          { days: 'Sat-Sun', opening: '09:00', closing: '18:00', closed: false }
+        ],
+        reviews: [
+          { author: 'Alex', rating: 4, reviewText: 'Well organized matches.' }
+        ]
+      }
+    ]);
+
+    console.log('🌱 Seed complete');
+  } catch (err) {
+    console.error('❌ Seed error:', err);
+  } finally {
+    await mongoose.disconnect();
+    console.log('🔌 Disconnected');
+  }
+})();
+    </script>
+
+    <!-- ==================================== -->
+    <!-- Virtual files: Frontend (Angular src) -->
+    <!-- ==================================== -->
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/README.md"># SportSphere Angular Frontend (Source)
+
+This folder contains Angular source files to be placed into a standard Angular workspace. Suggested steps:
+
+1. Create a new Angular workspace (Angular CLI):
+   - npm install -g @angular/cli
+   - ng new sportsphere-ui --routing --style=css
+   - cd sportsphere-ui
+   - npm install leaflet
+2. Copy files from this folder into `sportsphere-ui/src/` and adjust paths as needed.
+3. For Tailwind, follow Angular + Tailwind setup (https://tailwindcss.com/docs/guides/angular).
+4. Start the dev server and ensure the API (http://localhost:3000) is running.
+
+API base: http://localhost:3000/api
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/services/events.service.ts">import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export interface Review { _id?: string; author: string; rating: number; reviewText: string; createdOn?: string }
+export interface OpeningTime { days: string; opening?: string; closing?: string; closed?: boolean }
+export interface EventDto {
+  _id?: string;
+  eventName: string;
+  eventAddress: string;
+  hosters: string[];
+  facilities: string[];
+  rating?: number;
+  coords: { type: 'Point'; coordinates: [number, number] };
+  openingTimes: OpeningTime[];
+  reviews: Review[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class EventsService {
+  private base = 'http://localhost:3000/api';
+
+  constructor(private http: HttpClient) {}
+
+  list(): Observable<EventDto[]> { return this.http.get<EventDto[]>(`${this.base}/events`); }
+  readOne(id: string): Observable<EventDto> { return this.http.get<EventDto>(`${this.base}/events/${id}`); }
+  create(payload: any): Observable<EventDto> { return this.http.post<EventDto>(`${this.base}/events`, payload); }
+  update(id: string, payload: any): Observable<EventDto> { return this.http.put<EventDto>(`${this.base}/events/${id}`, payload); }
+  delete(id: string): Observable<void> { return this.http.delete<void>(`${this.base}/events/${id}`); }
+
+  addReview(eventId: string, payload: any): Observable<Review> { return this.http.post<Review>(`${this.base}/events/${eventId}/reviews`, payload); }
+  readReview(eventId: string, reviewId: string): Observable<Review> { return this.http.get<Review>(`${this.base}/events/${eventId}/reviews/${reviewId}`); }
+  updateReview(eventId: string, reviewId: string, payload: any): Observable<Review> { return this.http.put<Review>(`${this.base}/events/${eventId}/reviews/${reviewId}`, payload); }
+  deleteReview(eventId: string, reviewId: string): Observable<void> { return this.http.delete<void>(`${this.base}/events/${eventId}/reviews/${reviewId}`); }
+}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/event-list/event-list.component.ts">import { Component, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
+import { EventDto, EventsService } from '../../services/events.service';
+
+@Component({
+  selector: 'app-event-list',
+  templateUrl: './event-list.component.html'
+})
+export class EventListComponent implements OnInit {
+  events: EventDto[] = [];
+  loading = true;
+  error = '';
+
+  constructor(private api: EventsService, private router: Router) {}
+
+  ngOnInit(): void {
+    this.api.list().subscribe({
+      next: (data) => { this.events = data; this.loading = false; },
+      error: (e) => { this.error = 'Failed to load events'; this.loading = false; }
+    });
+  }
+
+  view(id: string) { this.router.navigate(['/events', id]); }
+  edit(id: string) { this.router.navigate(['/events', id, 'edit']); }
+}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/event-list/event-list.component.html"><div class="max-w-5xl mx-auto">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">Events</h1>
+    <a class="px-3 py-2 bg-emerald-600 text-white rounded" [routerLink]="['/events/add']">Add New Event</a>
+  </div>
+
+  <div *ngIf="loading" class="text-gray-600">Loading…</div>
+  <div *ngIf="error" class="text-red-600">{{error}}</div>
+
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="bg-white border rounded p-4 shadow" *ngFor="let e of events">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold">{{e.eventName}}</h3>
+        <span class="text-amber-600 font-medium">{{e.rating || 0}} ★</span>
+      </div>
+      <p class="text-sm text-gray-600">{{e.eventAddress}}</p>
+      <div class="mt-3 flex gap-2">
+        <button class="px-3 py-1 bg-blue-600 text-white rounded" (click)="view(e._id!)">View</button>
+        <button class="px-3 py-1 bg-gray-700 text-white rounded" (click)="edit(e._id!)">Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/event-detail/event-detail.component.ts">import { Component, AfterViewInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EventDto, EventsService } from '../../services/events.service';
+
+declare const L: any;
+
+@Component({ selector: 'app-event-detail', templateUrl: './event-detail.component.html' })
+export class EventDetailComponent implements AfterViewInit {
+  event?: EventDto;
+  loading = true;
+  error = '';
+
+  constructor(private route: ActivatedRoute, private api: EventsService, private router: Router) {}
+
+  ngAfterViewInit(): void {
+    const id = this.route.snapshot.paramMap.get('eventid')!;
+    this.api.readOne(id).subscribe({
+      next: (e) => {
+        this.event = e; this.loading = false;
+        setTimeout(() => this.initMap(), 0);
+      },
+      error: () => { this.error = 'Failed to load event'; this.loading = false; }
+    });
+  }
+
+  initMap() {
+    if (!this.event) return;
+    const [lng, lat] = this.event.coords.coordinates;
+    const map = L.map('map').setView([lat, lng], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    L.marker([lat, lng]).addTo(map).bindPopup(this.event.eventName).openPopup();
+  }
+
+  addReview() { this.router.navigate(['/events', this.event!._id, 'reviews', 'add']); }
+  editReview(reviewId: string) { this.router.navigate(['/events', this.event!._id, 'reviews', reviewId, 'edit']); }
+}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/event-detail/event-detail.component.html"><div class="max-w-4xl mx-auto">
+  <div *ngIf="loading">Loading…</div>
+  <div *ngIf="error" class="text-red-600">{{error}}</div>
+  <ng-container *ngIf="event">
+    <div class="flex items-center justify-between mb-4">
+      <h1 class="text-2xl font-bold">{{event.eventName}}</h1>
+      <span class="text-amber-600">{{event.rating || 0}} ★</span>
+    </div>
+    <p class="text-gray-700">{{event.eventAddress}}</p>
+    <div class="mt-2 text-sm text-gray-600">Hosters: {{event.hosters.join(', ')}}</div>
+
+    <h3 class="mt-6 font-semibold">Facilities</h3>
+    <div class="flex flex-wrap gap-2 mt-1">
+      <span *ngFor="let f of event.facilities" class="px-2 py-1 bg-sky-100 text-sky-700 rounded">{{f}}</span>
+    </div>
+
+    <h3 class="mt-6 font-semibold">Opening Hours</h3>
+    <ul class="list-disc pl-6 text-sm text-gray-700">
+      <li *ngFor="let o of event.openingTimes">{{o.days}}: <ng-container *ngIf="!o.closed">{{o.opening}}–{{o.closing}}</ng-container><ng-container *ngIf="o.closed">Closed</ng-container></li>
+    </ul>
+
+    <h3 class="mt-6 font-semibold">Location</h3>
+    <div id="map" class="h-64 w-full border rounded"></div>
+
+    <h3 class="mt-6 font-semibold">Reviews</h3>
+    <div *ngIf="!event.reviews.length" class="text-gray-500">No reviews yet.</div>
+    <div class="space-y-3 mt-2">
+      <div *ngFor="let r of event.reviews" class="bg-white border p-3 rounded">
+        <div class="flex items-center justify-between">
+          <strong>{{r.author}}</strong>
+          <span class="text-amber-600">{{r.rating}} ★</span>
+        </div>
+        <p class="text-sm mt-1">{{r.reviewText}}</p>
+        <div class="mt-2">
+          <button class="px-2 py-1 bg-gray-700 text-white rounded" (click)="editReview(r._id!)">Edit</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <button class="px-3 py-2 bg-emerald-600 text-white rounded" (click)="addReview()">Add Review</button>
+    </div>
+  </ng-container>
+</div>
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/event-form/event-form.component.ts">import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EventsService } from '../../services/events.service';
+
+@Component({ selector: 'app-event-form', templateUrl: './event-form.component.html' })
+export class EventFormComponent implements OnInit {
+  isEdit = false;
+  id = '';
+  model: any = {
+    eventName: '', eventAddress: '', hosters: '', facilities: '', rating: 0, lat: '', lng: '', openingTimes: []
+  };
+
+  constructor(private route: ActivatedRoute, private api: EventsService, private router: Router) {}
+
+  ngOnInit(): void {
+    const eventid = this.route.snapshot.paramMap.get('eventid');
+    this.isEdit = !!eventid; this.id = eventid || '';
+    if (this.isEdit) {
+      this.api.readOne(this.id).subscribe(e => {
+        this.model.eventName = e.eventName;
+        this.model.eventAddress = e.eventAddress;
+        this.model.hosters = e.hosters.join(', ');
+        this.model.facilities = e.facilities.join(', ');
+        this.model.rating = e.rating || 0;
+        this.model.lat = e.coords.coordinates[1];
+        this.model.lng = e.coords.coordinates[0];
+        this.model.openingTimes = e.openingTimes;
+      });
+    }
+  }
+
+  submit() {
+    const payload = {
+      eventName: this.model.eventName,
+      eventAddress: this.model.eventAddress,
+      hosters: this.model.hosters,
+      facilities: this.model.facilities,
+      rating: this.model.rating,
+      lat: this.model.lat,
+      lng: this.model.lng,
+      openingTimes: this.model.openingTimes || []
+    };
+    const call = this.isEdit ? this.api.update(this.id, payload) : this.api.create(payload);
+    call.subscribe(() => this.router.navigate(['/']));
+  }
+}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/event-form/event-form.component.html"><div class="max-w-xl mx-auto">
+  <h1 class="text-2xl font-bold mb-4">{{ isEdit ? 'Edit Event' : 'Add Event' }}</h1>
+  <form (ngSubmit)="submit()" #f="ngForm" class="space-y-3">
+    <div>
+      <label class="block text-sm">Event Name</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.eventName" name="eventName" required />
+    </div>
+    <div>
+      <label class="block text-sm">Address</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.eventAddress" name="eventAddress" required />
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-sm">Latitude</label>
+        <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.lat" name="lat" required />
+      </div>
+      <div>
+        <label class="block text-sm">Longitude</label>
+        <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.lng" name="lng" required />
+      </div>
+    </div>
+    <div>
+      <label class="block text-sm">Hosters (comma-separated)</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.hosters" name="hosters" />
+    </div>
+    <div>
+      <label class="block text-sm">Facilities (comma-separated)</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.facilities" name="facilities" />
+    </div>
+    <div>
+      <label class="block text-sm">Rating (0–5)</label>
+      <input type="number" min="0" max="5" class="w-full border rounded px-3 py-2" [(ngModel)]="model.rating" name="rating" />
+    </div>
+    <div class="pt-2">
+      <button class="px-4 py-2 bg-emerald-600 text-white rounded" type="submit">Save</button>
+    </div>
+  </form>
+  <div class="mt-2">
+    <a class="text-blue-700 underline" [routerLink]="['/']">Cancel</a>
+  </div>
+  </div>
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/review-form/review-form.component.ts">import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EventsService } from '../../services/events.service';
+
+@Component({ selector: 'app-review-form', templateUrl: './review-form.component.html' })
+export class ReviewFormComponent implements OnInit {
+  isEdit = false; eventId = ''; reviewId = '';
+  model: any = { author: '', rating: 5, reviewText: '' };
+
+  constructor(private route: ActivatedRoute, private api: EventsService, private router: Router) {}
+
+  ngOnInit(): void {
+    this.eventId = this.route.snapshot.paramMap.get('eventid')!;
+    const rid = this.route.snapshot.paramMap.get('reviewid');
+    this.isEdit = !!rid; this.reviewId = rid || '';
+    if (this.isEdit) {
+      this.api.readReview(this.eventId, this.reviewId).subscribe(r => this.model = r);
+    }
+  }
+
+  submit() {
+    const call = this.isEdit
+      ? this.api.updateReview(this.eventId, this.reviewId, this.model)
+      : this.api.addReview(this.eventId, this.model);
+    call.subscribe(() => this.router.navigate(['/events', this.eventId]));
+  }
+}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/components/review-form/review-form.component.html"><div class="max-w-md mx-auto">
+  <h1 class="text-2xl font-bold mb-4">{{ isEdit ? 'Edit Review' : 'Add Review' }}</h1>
+  <form (ngSubmit)="submit()" #f="ngForm" class="space-y-3">
+    <div>
+      <label class="block text-sm">Author</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.author" name="author" required />
+    </div>
+    <div>
+      <label class="block text-sm">Rating (1–5)</label>
+      <select class="w-full border rounded px-3 py-2" [(ngModel)]="model.rating" name="rating">
+        <option *ngFor="let i of [1,2,3,4,5]" [value]="i">{{i}}</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm">Review</label>
+      <textarea rows="5" class="w-full border rounded px-3 py-2" [(ngModel)]="model.reviewText" name="reviewText"></textarea>
+    </div>
+    <div class="pt-2">
+      <button class="px-4 py-2 bg-emerald-600 text-white rounded" type="submit">Save</button>
+    </div>
+  </form>
+  <div class="mt-2">
+    <a class="text-blue-700 underline" [routerLink]="['/events', eventId]">Cancel</a>
+  </div>
+</div>
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/app.routes.ts">import { Routes } from '@angular/router';
+import { EventListComponent } from './components/event-list/event-list.component';
+import { EventDetailComponent } from './components/event-detail/event-detail.component';
+import { EventFormComponent } from './components/event-form/event-form.component';
+import { ReviewFormComponent } from './components/review-form/review-form.component';
+
+export const routes: Routes = [
+  { path: '', component: EventListComponent },
+  { path: 'events/add', component: EventFormComponent },
+  { path: 'events/:eventid', component: EventDetailComponent },
+  { path: 'events/:eventid/edit', component: EventFormComponent },
+  { path: 'events/:eventid/reviews/add', component: ReviewFormComponent },
+  { path: 'events/:eventid/reviews/:reviewid/edit', component: ReviewFormComponent }
+];
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/app.module.ts">import { NgModule } from '@angular/core';
+import { BrowserModule } from '@angular/platform-browser';
+import { FormsModule } from '@angular/forms';
+import { HttpClientModule } from '@angular/common/http';
+import { RouterModule } from '@angular/router';
+
+import { routes } from './app.routes';
+import { EventListComponent } from './components/event-list/event-list.component';
+import { EventDetailComponent } from './components/event-detail/event-detail.component';
+import { EventFormComponent } from './components/event-form/event-form.component';
+import { ReviewFormComponent } from './components/review-form/review-form.component';
+import { AppComponent } from './app.component';
+
+@NgModule({
+  declarations: [AppComponent, EventListComponent, EventDetailComponent, EventFormComponent, ReviewFormComponent],
+  imports: [BrowserModule, FormsModule, HttpClientModule, RouterModule.forRoot(routes)],
+  providers: [],
+  bootstrap: [AppComponent]
+})
+export class AppModule {}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/app/app.component.ts">import { Component } from '@angular/core';
+
+@Component({
+  selector: 'app-root',
+  template: `
+  <div class="min-h-screen bg-gray-50">
+    <header class="bg-white border-b mb-6">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+        <a routerLink="/" class="text-xl font-bold">SportSphere</a>
+        <nav class="text-sm text-gray-600"><a routerLink="/" class="hover:text-black">Events</a></nav>
+      </div>
+    </header>
+    <main class="px-4">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+  `
+})
+export class AppComponent {}
+    </script>
+
+    <script type="text/x-virtual-file" data-filename="frontend/angular/src/main.ts">import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { AppModule } from './app/app.module';
+
+platformBrowserDynamic().bootstrapModule(AppModule)
+  .catch(err => console.error(err));
+    </script>
+
+    <!-- ============================ -->
+    <!-- Virtual file: Root README.md -->
+    <!-- ============================ -->
+
+    <script type="text/x-virtual-file" data-filename="README.md"># SportSphere (Blueprint)
+
+This repository contains a single-file blueprint (`index.html`) embedding virtual files for a MEAN-style app:
+
+- Backend API (Express + Mongoose): CRUD for events and nested reviews
+- Angular frontend (source files): list, detail, add/edit event, add/edit review
+
+## Quick start (Backend)
+
+1. Extract embedded files:
+   - node .\\scripts\\extract-sportsphere.js
+2. Install backend dependencies and run:
+   - cd backend
+   - npm install
+   - npm run dev
+3. Seed sample data (optional):
+   - npm run seed
+
+The API will run on http://localhost:3000. Test endpoints such as GET /api/events.
+
+## MongoDB
+
+Defaults to local MongoDB at mongodb://127.0.0.1:27017/sportsphere (see backend/.env). Update to MongoDB Atlas by replacing MONGO_URI.
+
+## Frontend (Angular)
+
+1. Create an Angular workspace (Angular CLI) and install Leaflet.
+2. Copy files from `frontend/angular/src` into your workspace `src/`.
+3. Follow Tailwind CSS setup for Angular, then run `ng serve`.
+
+## Notes
+
+This single-file approach is for instructional purposes. In production, keep backend and frontend in separate projects with proper build tooling.
+    </script>
+
+  </body>
+</html>

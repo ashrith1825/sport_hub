@@ -1,0 +1,41 @@
+<div class="max-w-xl mx-auto p-4">
+  <h1 class="text-2xl font-bold mb-4">{{ isEdit ? 'Edit Event' : 'Add Event' }}</h1>
+  <form (ngSubmit)="submit()" #f="ngForm" class="space-y-3">
+    <div>
+      <label class="block text-sm">Event Name</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.eventName" name="eventName" required />
+    </div>
+    <div>
+      <label class="block text-sm">Address</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.eventAddress" name="eventAddress" required />
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-sm">Latitude</label>
+        <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.lat" name="lat" required />
+      </div>
+      <div>
+        <label class="block text-sm">Longitude</label>
+        <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.lng" name="lng" required />
+      </div>
+    </div>
+    <div>
+      <label class="block text-sm">Hosters (comma-separated)</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.hosters" name="hosters" />
+    </div>
+    <div>
+      <label class="block text-sm">Facilities (comma-separated)</label>
+      <input class="w-full border rounded px-3 py-2" [(ngModel)]="model.facilities" name="facilities" />
+    </div>
+    <div>
+      <label class="block text-sm">Rating (0–5)</label>
+      <input type="number" min="0" max="5" class="w-full border rounded px-3 py-2" [(ngModel)]="model.rating" name="rating" />
+    </div>
+    <div class="pt-2">
+      <button class="px-4 py-2 bg-emerald-600 text-white rounded" type="submit">Save</button>
+    </div>
+  </form>
+  <div class="mt-2">
+    <a class="text-blue-700 underline" [routerLink]="['/']">Cancel</a>
+  </div>
+</div>
